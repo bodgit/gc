@@ -82,3 +82,49 @@ func ExampleWriter() {
 	fmt.Println(buf.Len())
 	// Output: 524288
 }
+
+func TestWriterCloseOpenFile(t *testing.T) {
+	t.Parallel()
+
+	rc, err := gc.OpenReader(filepath.Join("testdata", "0251b_2020_04Apr_01_05-02-47.raw"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rc.Close() }()
+
+	fr, err := rc.File[0].Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = fr.Close() }()
+
+	buf := new(bytes.Buffer)
+
+	w, err := gc.NewWriter(buf, gc.FlashID(rc.FlashID), gc.CardSize(rc.CardSize), gc.Encoding(rc.Encoding))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	fw, err := w.Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := io.Copy(fw, fr); err != nil {
+		t.Fatal(err)
+	}
+
+	// The file is still open
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	r, err := gc.NewReader(buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if assert.Len(t, r.File, 1) {
+		assert.Equal(t, rc.File[0].Name, r.File[0].Name)
+	}
+}
