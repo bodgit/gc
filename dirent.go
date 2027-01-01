@@ -40,6 +40,23 @@ type entry struct {
 	CommentAddress  uint32
 }
 
+func (e *entry) MarshalBinary() ([]byte, error) {
+	buf := new(bytes.Buffer)
+	buf.Grow(binary.Size(e))
+
+	_ = binary.Write(buf, binary.BigEndian, e)
+
+	b := buf.Bytes()
+
+	b[entryReserved1Offset] = 0xff
+
+	for i := range entryReserved2Size {
+		b[entryReserved2Offset+i] = 0xff
+	}
+
+	return b, nil
+}
+
 func (e *entry) isEmpty() bool {
 	return *e == newEntry()
 }
@@ -58,23 +75,6 @@ func (e *entry) filename() string {
 
 func (e *entry) lastModified() time.Time {
 	return epoch.Add(time.Second * time.Duration(e.LastModified))
-}
-
-func (e *entry) MarshalBinary() ([]byte, error) {
-	buf := new(bytes.Buffer)
-	buf.Grow(binary.Size(e))
-
-	_ = binary.Write(buf, binary.BigEndian, e)
-
-	b := buf.Bytes()
-
-	b[entryReserved1Offset] = 0xff
-
-	for i := 0; i < entryReserved2Size; i++ {
-		b[entryReserved2Offset+i] = 0xff
-	}
-
-	return b, nil
 }
 
 func newEntry() entry {

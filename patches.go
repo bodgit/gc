@@ -25,13 +25,13 @@ func patchFZero(r io.Reader, mc *memoryCard) (io.Reader, error) {
 	}
 
 	b[0x2066] = byte(serial1 >> 24)
-	b[0x2067] = byte(serial1 >> 16)
+	b[0x2067] = byte(serial1 >> 16) //nolint:gosec
 	b[0x7580] = byte(serial2 >> 24)
-	b[0x7581] = byte(serial2 >> 16)
-	b[0x2060] = byte(serial1 >> 8)
-	b[0x2061] = byte(serial1)
-	b[0x2200] = byte(serial2 >> 8)
-	b[0x2201] = byte(serial2)
+	b[0x7581] = byte(serial2 >> 16) //nolint:gosec
+	b[0x2060] = byte(serial1 >> 8)  //nolint:gosec
+	b[0x2061] = byte(serial1)       //nolint:gosec
+	b[0x2200] = byte(serial2 >> 8)  //nolint:gosec
+	b[0x2201] = byte(serial2)       //nolint:gosec
 
 	var chksum uint16 = 0xffff
 
@@ -47,7 +47,7 @@ func patchFZero(r io.Reader, mc *memoryCard) (io.Reader, error) {
 	}
 
 	b[0x0000] = byte(^chksum >> 8)
-	b[0x0001] = byte(^chksum)
+	b[0x0001] = byte(^chksum) //nolint:gosec
 
 	return bytes.NewReader(b), nil
 }
@@ -79,17 +79,17 @@ func patchPSO(r io.Reader, mc *memoryCard, offset int) (io.Reader, error) {
 	}
 
 	b[0x2158] = byte(serial1 >> 24)
-	b[0x2159] = byte(serial1 >> 16)
-	b[0x215a] = byte(serial1 >> 8)
-	b[0x215b] = byte(serial1)
+	b[0x2159] = byte(serial1 >> 16) //nolint:gosec
+	b[0x215a] = byte(serial1 >> 8)  //nolint:gosec
+	b[0x215b] = byte(serial1)       //nolint:gosec
 	b[0x215c] = byte(serial2 >> 24)
-	b[0x215d] = byte(serial2 >> 16)
-	b[0x215e] = byte(serial2 >> 8)
-	b[0x215f] = byte(serial2)
+	b[0x215d] = byte(serial2 >> 16) //nolint:gosec
+	b[0x215e] = byte(serial2 >> 8)  //nolint:gosec
+	b[0x215f] = byte(serial2)       //nolint:gosec
 
 	lut := make([]uint32, 256)
 
-	for i := 0; i < 256; i++ {
+	for i := range 256 {
 		chksum := uint32(i)
 		for j := 8; j > 0; j-- {
 			if chksum&1 == 1 {
@@ -105,15 +105,15 @@ func patchPSO(r io.Reader, mc *memoryCard, offset int) (io.Reader, error) {
 	var chksum uint32 = 0xdebb20e3
 
 	for i := 0x204c; i < 0x2164+offset; i++ {
-		chksum = (chksum>>8)&0xffffff ^ lut[byte(chksum)^b[i]]
+		chksum = (chksum>>8)&0xffffff ^ lut[byte(chksum)^b[i]] //nolint:gosec
 	}
 
 	chksum ^= 0xffffffff
 
 	b[0x2048] = byte(chksum >> 24)
-	b[0x2049] = byte(chksum >> 16)
-	b[0x204a] = byte(chksum >> 8)
-	b[0x204b] = byte(chksum)
+	b[0x2049] = byte(chksum >> 16) //nolint:gosec
+	b[0x204a] = byte(chksum >> 8)  //nolint:gosec
+	b[0x204b] = byte(chksum)       //nolint:gosec
 
 	return bytes.NewReader(b), nil
 }

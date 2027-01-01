@@ -17,13 +17,13 @@ func copyData(f *gc.File, wc *gc.Writer) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("unable to open: %w", err)
 	}
-	defer fr.Close()
+	defer func() { _ = fr.Close() }()
 
 	fw, err := wc.Create()
 	if err != nil {
 		return nil, fmt.Errorf("unable to create: %w", err)
 	}
-	defer fw.Close()
+	defer func() { _ = fw.Close() }()
 
 	// Skip header in checksum calculation
 	if _, err := io.CopyN(fw, fr, 64); err != nil {
@@ -51,7 +51,7 @@ func TestPatches(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer rc.Close()
+	defer func() { _ = rc.Close() }()
 
 	buf := new(bytes.Buffer)
 

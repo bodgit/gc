@@ -16,9 +16,9 @@ const (
 func extractFlashID(serial [serialLength]byte, rand uint64) [serialLength]byte {
 	var flashID [serialLength]byte
 
-	for i := 0; i < serialLength; i++ {
+	for i := range serialLength {
 		rand = (rand*multiply + addition) >> shiftWidth
-		flashID[i] = serial[i] - byte(rand) // subtraction
+		flashID[i] = serial[i] - byte(rand) //nolint:gosec // subtraction
 		rand = (rand*multiply + addition) >> shiftWidth
 		rand &= mask
 	}
@@ -29,9 +29,9 @@ func extractFlashID(serial [serialLength]byte, rand uint64) [serialLength]byte {
 func computeSerial(flashID [serialLength]byte, rand uint64) [serialLength]byte {
 	var serial [serialLength]byte
 
-	for i := 0; i < serialLength; i++ {
+	for i := range serialLength {
 		rand = (rand*multiply + addition) >> shiftWidth
-		serial[i] = flashID[i] + byte(rand) // addition
+		serial[i] = flashID[i] + byte(rand) //nolint:gosec // addition
 		rand = (rand*multiply + addition) >> shiftWidth
 		rand &= mask
 	}

@@ -42,11 +42,11 @@ func (h *header) MarshalBinary() ([]byte, error) {
 
 	b := buf.Bytes()
 
-	for i := 0; i < headerReserved2Size; i++ {
+	for i := range headerReserved2Size {
 		b[headerReserved2Offset+i] = 0xff
 	}
 
-	for i := 0; i < headerReserved3Size; i++ {
+	for i := range headerReserved3Size {
 		b[headerReserved3Offset+i] = 0xff
 	}
 

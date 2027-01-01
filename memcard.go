@@ -60,6 +60,46 @@ type memoryCard struct {
 	blocks [][blockSize]byte
 }
 
+func (mc *memoryCard) UnmarshalBinary(b []byte) error {
+	return mc.unmarshalBinary(bytes.NewReader(b))
+}
+
+func (mc *memoryCard) MarshalBinary() ([]byte, error) {
+	buf := new(bytes.Buffer)
+	buf.Grow(mc.size())
+
+	b, err := mc.header.MarshalBinary()
+	if err != nil {
+		return nil, err
+	}
+
+	_, _ = buf.Write(b)
+
+	for i := range copies {
+		b, err = mc.directory[i].MarshalBinary()
+		if err != nil {
+			return nil, err
+		}
+
+		_, _ = buf.Write(b)
+	}
+
+	for i := range copies {
+		b, err = mc.blockMap[i].MarshalBinary()
+		if err != nil {
+			return nil, err
+		}
+
+		_, _ = buf.Write(b)
+	}
+
+	for i := range mc.blocks {
+		_, _ = buf.Write(mc.blocks[i][:])
+	}
+
+	return buf.Bytes(), nil
+}
+
 func (mc *memoryCard) activeDirectory() int {
 	if mc.directory[backup].UpdateCounter > mc.directory[master].UpdateCounter {
 		return backup
@@ -87,6 +127,7 @@ func (mc *memoryCard) count() int {
 		if e.isEmpty() {
 			continue
 		}
+
 		count++
 	}
 
@@ -95,52 +136,6 @@ func (mc *memoryCard) count() int {
 
 func (mc *memoryCard) serialNumbers() (uint32, uint32) {
 	return mc.header.serialNumbers()
-}
-
-func (mc *memoryCard) checksum() error {
-	if err := mc.header.checksum(); err != nil {
-		return err
-	}
-
-	for i := 0; i < copies; i++ {
-		if err := mc.directory[i].checksum(); err != nil {
-			return err
-		}
-
-		if err := mc.blockMap[i].checksum(); err != nil {
-			return err
-		}
-	}
-
-	return nil
-}
-
-func (mc *memoryCard) isValid() error {
-	if err := mc.header.isValid(); err != nil {
-		return err
-	}
-
-	for i := 0; i < copies; i++ {
-		if err := mc.directory[i].isValid(); err != nil {
-			return err
-		}
-
-		if err := mc.blockMap[i].isValid(); err != nil {
-			return err
-		}
-	}
-
-	diff := int(mc.directory[master].UpdateCounter) - int(mc.directory[backup].UpdateCounter)
-	if diff != 1 && diff != -1 {
-		return errInvalidDirectoryCounters
-	}
-
-	diff = int(mc.blockMap[master].UpdateCounter) - int(mc.blockMap[backup].UpdateCounter)
-	if diff != 1 && diff != -1 {
-		return errInvalidBlockMapCounters
-	}
-
-	return nil
 }
 
 func validateCardSize(capacity uint16) error {
@@ -166,6 +161,52 @@ func validateEncoding(encoding uint16) error {
 		break
 	default:
 		return errInvalidEncoding
+	}
+
+	return nil
+}
+
+func (mc *memoryCard) checksum() error {
+	if err := mc.header.checksum(); err != nil {
+		return err
+	}
+
+	for i := range copies {
+		if err := mc.directory[i].checksum(); err != nil {
+			return err
+		}
+
+		if err := mc.blockMap[i].checksum(); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (mc *memoryCard) isValid() error {
+	if err := mc.header.isValid(); err != nil {
+		return err
+	}
+
+	for i := range copies {
+		if err := mc.directory[i].isValid(); err != nil {
+			return err
+		}
+
+		if err := mc.blockMap[i].isValid(); err != nil {
+			return err
+		}
+	}
+
+	diff := int(mc.directory[master].UpdateCounter) - int(mc.directory[backup].UpdateCounter)
+	if diff != 1 && diff != -1 {
+		return errInvalidDirectoryCounters
+	}
+
+	diff = int(mc.blockMap[master].UpdateCounter) - int(mc.blockMap[backup].UpdateCounter)
+	if diff != 1 && diff != -1 {
+		return errInvalidBlockMapCounters
 	}
 
 	return nil
@@ -207,48 +248,6 @@ func (mc *memoryCard) unmarshalBinary(r io.Reader) error {
 	return mc.isValid()
 }
 
-func (mc *memoryCard) UnmarshalBinary(b []byte) error {
-	r := bytes.NewReader(b)
-
-	return mc.unmarshalBinary(r)
-}
-
-func (mc *memoryCard) MarshalBinary() ([]byte, error) {
-	buf := new(bytes.Buffer)
-	buf.Grow(mc.size())
-
-	b, err := mc.header.MarshalBinary()
-	if err != nil {
-		return nil, err
-	}
-
-	_, _ = buf.Write(b)
-
-	for i := 0; i < copies; i++ {
-		b, err = mc.directory[i].MarshalBinary()
-		if err != nil {
-			return nil, err
-		}
-
-		_, _ = buf.Write(b)
-	}
-
-	for i := 0; i < copies; i++ {
-		b, err = mc.blockMap[i].MarshalBinary()
-		if err != nil {
-			return nil, err
-		}
-
-		_, _ = buf.Write(b)
-	}
-
-	for i := range mc.blocks {
-		_, _ = buf.Write(mc.blocks[i][:])
-	}
-
-	return buf.Bytes(), nil
-}
-
 func newMemoryCard(flashID [12]byte, formatTime uint64, capacity, encoding uint16) (*memoryCard, error) {
 	if err := validateCardSize(capacity); err != nil {
 		return nil, err
@@ -275,8 +274,8 @@ func newMemoryCard(flashID [12]byte, formatTime uint64, capacity, encoding uint1
 			newDirectory(0),
 		},
 		blockMap: [copies]blockMap{
-			newBlockMap(1, uint16(freeBlocks)),
-			newBlockMap(0, uint16(freeBlocks)),
+			newBlockMap(1, uint16(freeBlocks)), //nolint:gosec
+			newBlockMap(0, uint16(freeBlocks)), //nolint:gosec
 		},
 	}
 

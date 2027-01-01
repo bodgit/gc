@@ -41,19 +41,19 @@ func TestCopy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer rc.Close()
+	defer func() { _ = rc.Close() }()
 
 	wc, err := gc.NewWriter(io.Discard, gc.FlashID(rc.FlashID), gc.CardSize(rc.CardSize), gc.Encoding(rc.Encoding))
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer wc.Close()
+	defer func() { _ = wc.Close() }()
 
 	fr, err := rc.File[0].Open()
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer fr.Close()
+	defer func() { _ = fr.Close() }()
 
 	fw, err := wc.Create()
 	if err != nil {
@@ -64,7 +64,7 @@ func TestCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	assert.Nil(t, fw.Close())
+	assert.NoError(t, fw.Close())
 }
 
 func ExampleWriter() {

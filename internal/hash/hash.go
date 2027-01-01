@@ -1,3 +1,4 @@
+// Package hash implements the checksum used by GameCube memory cards.
 package hash
 
 import "hash"
@@ -23,7 +24,7 @@ func (d *digest) Reset() { d.crc, d.pos = 0, 1 }
 func (d *digest) Size() int { return Size }
 
 func (d *digest) Sum(data []byte) []byte {
-	return append(data, byte(d.crc>>shiftWidth), byte(d.crc))
+	return append(data, byte(d.crc>>shiftWidth), byte(d.crc)) //nolint:gosec
 }
 
 func (d *digest) Write(p []byte) (int, error) {
