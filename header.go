@@ -11,20 +11,29 @@ import (
 var errBadHeaderChecksum = errors.New("bad header checksum")
 
 const (
-	headerReserved1Size   = 0x0004
 	headerReserved2Offset = 0x0026
 	headerReserved2Size   = 0x01d4
 	headerReserved3Offset = 0x0200
 	headerReserved3Size   = 0x1e00
 )
 
+// DTVStatus is the value of the 16-bit VI DTV status register (0xCC00206E) at
+// the time the memory card was formatted:
+//
+//	Bit 0: Set if a component (digital AV) cable was detected
+//	Bit 1: Set if the console is NTSC-J
+//
+// It has no bearing on the memory card itself, however it is one of the values
+// used to compute the serial numbers that some games tie their saves to, so it
+// must be preserved on an existing memory card. Zero is fine for a new one.
+//
 //nolint:maligned
 type header struct {
 	Serial        [12]byte
 	FormatTime    uint64 // Ticks since GameCube epoch
 	CounterBias   uint32
 	Lang          uint32
-	Unknown       [headerReserved1Size]byte // Seems to be either 0 or 1 as a uint32
+	DTVStatus     uint32 // Video cable status when formatted
 	DeviceID      uint16
 	CardSize      uint16
 	Encoding      uint16
