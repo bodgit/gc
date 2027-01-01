@@ -1,3 +1,4 @@
+// Package gc reads and writes Nintendo GameCube memory card images.
 package gc
 
 import (

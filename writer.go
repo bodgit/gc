@@ -21,12 +21,6 @@ type fileWriter struct {
 	w   *Writer
 }
 
-func (w *fileWriter) maxSize() int {
-	// Maximum file size is the size of the card plus the size of the
-	// directory entry, (i.e. .gci header), minus the reserved block size
-	return w.w.mc.size() + binary.Size(entry{}) - reservedBlocks*blockSize
-}
-
 func (w *fileWriter) Write(p []byte) (int, error) {
 	if len(p)+w.buf.Len() > w.maxSize() {
 		// Would exceed the maximum size
@@ -34,13 +28,6 @@ func (w *fileWriter) Write(p []byte) (int, error) {
 	}
 
 	return w.buf.Write(p) //nolint:wrapcheck
-}
-
-//nolint:gochecknoglobals
-var gamePatches = map[string]func(io.Reader, *memoryCard) (io.Reader, error){
-	"f_zero.dat":  patchFZero,
-	"PSO_SYSTEM":  patchPSO12,
-	"PSO3_SYSTEM": patchPSO3,
 }
 
 //nolint:cyclop,funlen
@@ -110,6 +97,19 @@ func (w *fileWriter) Close() error {
 	return mc.checksum()
 }
 
+//nolint:gochecknoglobals
+var gamePatches = map[string]func(io.Reader, *memoryCard) (io.Reader, error){
+	"f_zero.dat":  patchFZero,
+	"PSO_SYSTEM":  patchPSO12,
+	"PSO3_SYSTEM": patchPSO3,
+}
+
+func (w *fileWriter) maxSize() int {
+	// Maximum file size is the size of the card plus the size of the
+	// directory entry, (i.e. .gci header), minus the reserved block size
+	return w.w.mc.size() + binary.Size(entry{}) - reservedBlocks*blockSize
+}
+
 // A Writer is used for creating a new memory card image with files written to
 // it.
 type Writer struct {
@@ -121,6 +121,30 @@ type Writer struct {
 	flashID    [12]byte
 	cardSize   uint16
 	encoding   uint16
+}
+
+// NewWriter returns a Writer targeting a new blank memory card which defaults
+// to 59 block capacity, ANSI encoding and an all-zeroes Flash ID.
+func NewWriter(w io.Writer, options ...func(*Writer) error) (*Writer, error) {
+	nw := &Writer{
+		w:          w,
+		fw:         make(map[*fileWriter]struct{}),
+		formatTime: now(),
+		cardSize:   MemoryCard59,
+	}
+
+	if err := nw.setOption(options...); err != nil {
+		return nil, err
+	}
+
+	mc, err := newMemoryCard(nw.flashID, nw.formatTime, nw.cardSize, nw.encoding)
+	if err != nil {
+		return nil, err
+	}
+
+	nw.mc = mc
+
+	return nw, nil
 }
 
 // Create returns an io.WriteCloser for writing a new file on the memory card.
@@ -138,6 +162,17 @@ func (w *Writer) Create() (io.WriteCloser, error) {
 	w.fw[fw] = struct{}{}
 
 	return fw, nil
+}
+
+// Credit to libogc/gc/ogc/lwp_watchdog.h.
+const (
+	busClock   uint64 = 162000000
+	timerClock        = busClock / 4000
+)
+
+func now() uint64 {
+	// Number of seconds since 00:00:00, 1st January 2000, expressed as ticks
+	return timerClock * 1000 * uint64(time.Now().UTC().Sub(epoch).Seconds())
 }
 
 // Close writes out the memory card to the underlying io.Writer. Any in-flight
@@ -169,41 +204,6 @@ func (w *Writer) Close() error {
 	}
 
 	return nil
-}
-
-// Credit to libogc/gc/ogc/lwp_watchdog.h.
-const (
-	busClock   uint64 = 162000000
-	timerClock        = busClock / 4000
-)
-
-func now() uint64 {
-	// Number of seconds since 00:00:00, 1st January 2000, expressed as ticks
-	return timerClock * 1000 * uint64(time.Now().UTC().Sub(epoch).Seconds())
-}
-
-// NewWriter returns a Writer targeting a new blank memory card which defaults
-// to 59 block capacity, ANSI encoding and an all-zeroes Flash ID.
-func NewWriter(w io.Writer, options ...func(*Writer) error) (*Writer, error) {
-	nw := &Writer{
-		w:          w,
-		fw:         make(map[*fileWriter]struct{}),
-		formatTime: now(),
-		cardSize:   MemoryCard59,
-	}
-
-	if err := nw.setOption(options...); err != nil {
-		return nil, err
-	}
-
-	mc, err := newMemoryCard(nw.flashID, nw.formatTime, nw.cardSize, nw.encoding)
-	if err != nil {
-		return nil, err
-	}
-
-	nw.mc = mc
-
-	return nw, nil
 }
 
 func (w *Writer) setOption(options ...func(*Writer) error) error {

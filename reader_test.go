@@ -15,7 +15,7 @@ func TestFS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer rc.Close()
+	defer func() { _ = rc.Close() }()
 
 	if err := fstest.TestFS(rc, "fzc.dat", "gc4sword"); err != nil {
 		t.Fatal(err)
